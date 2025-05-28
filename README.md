@@ -7,24 +7,28 @@
 ### Plugin Managers
 
 **[vim-plug](https://github.com/junegunn/vim-plug)** (Recommended):
+
 ```vim
-Plug 'your-username/algo-scales-vim'
+Plug 'lancekrogers/algo-scales-vim'
 ```
 
 **[Vundle](https://github.com/VundleVim/Vundle.vim)**:
+
 ```vim
-Plugin 'your-username/algo-scales-vim'
+Plugin 'lancekrogers/algo-scales-vim'
 ```
 
 **[Pathogen](https://github.com/tpope/vim-pathogen)**:
+
 ```bash
 cd ~/.vim/bundle
-git clone https://github.com/your-username/algo-scales-vim.git
+git clone https://github.com/lancekrogers/algo-scales-vim.git
 ```
 
 **Manual Installation**:
+
 ```bash
-git clone https://github.com/your-username/algo-scales-vim.git
+git clone https://github.com/lancekrogers/algo-scales-vim.git
 # Add to your vimrc:
 set runtimepath+=path/to/algo-scales-vim
 ```
@@ -32,13 +36,14 @@ set runtimepath+=path/to/algo-scales-vim
 ### Requirements
 
 1. **AlgoScales Binary**: Install from [AlgoScales](https://github.com/lancekrogers/algo-scales)
+
    ```bash
    # Option 1: Go install (if you have Go)
    go install github.com/lancekrogers/algo-scales@latest
-   
+
    # Option 2: Download from releases
    # Visit: https://github.com/lancekrogers/algo-scales/releases
-   
+
    # Option 3: Build from source
    git clone https://github.com/lancekrogers/algo-scales.git
    cd algo-scales
@@ -51,6 +56,7 @@ set runtimepath+=path/to/algo-scales-vim
 ### Quick Setup
 
 Add to your vimrc:
+
 ```vim
 " Configure AlgoScales
 let g:algo_scales_path = 'algo-scales'  " or full path if not in PATH
@@ -61,6 +67,7 @@ let g:algo_scales_auto_test = 1         " Auto-test on save
 ## Usage
 
 ### Start a Practice Session
+
 ```vim
 :AlgoScalesStart two_sum
 " or
@@ -68,8 +75,9 @@ let g:algo_scales_auto_test = 1         " Auto-test on save
 ```
 
 This creates a **three-pane layout**:
+
 - **Left**: Problem description with examples
-- **Right**: Your solution file (editable)  
+- **Right**: Your solution file (editable)
 - **Bottom**: Test output and results
 
 ### Core Workflow
@@ -82,37 +90,44 @@ This creates a **three-pane layout**:
 
 ### Commands
 
-| Command | Keymap | Description |
-|---------|--------|-------------|
+| Command                      | Keymap       | Description            |
+| ---------------------------- | ------------ | ---------------------- |
 | `:AlgoScalesStart [problem]` | `<leader>as` | Start practice session |
-| `:AlgoScalesTest` | `<leader>at` | Run tests |
-| `:AlgoScalesHint` | `<leader>ah` | Progressive hints |
-| `:AlgoScalesAIHint` | `<leader>aH` | AI-powered hints |
-| `:AlgoScalesList` | `<leader>al` | Browse problems |
-| `:AlgoScalesDaily` | `<leader>ad` | Daily practice |
-| `:AlgoScalesComplete` | `<leader>ac` | Mark session complete |
+| `:AlgoScalesTest`            | `<leader>at` | Run tests              |
+| `:AlgoScalesHint`            | `<leader>ah` | Progressive hints      |
+| `:AlgoScalesAIHint`          | `<leader>aH` | AI-powered hints       |
+| `:AlgoScalesList`            | `<leader>al` | Browse problems        |
+| `:AlgoScalesDaily`           | `<leader>ad` | Daily practice         |
+| `:AlgoScalesComplete`        | `<leader>ac` | Mark session complete  |
 
 ## Features
 
 ### 🎵 Musical Algorithm Scales
+
 Each pattern has a musical theme:
+
 - **Hash Maps** → A Major "The lookup accelerator"
-- **Sliding Window** → C Major "The fundamental scale"  
+- **Sliding Window** → C Major "The fundamental scale"
 - **Two Pointers** → G Major "The workhorse"
 
 ### 🔄 Auto-Test on Save
+
 Tests run automatically when you save your solution file.
 
 ### 💡 Progressive Hints
+
 Get increasingly detailed help:
+
 1. **Pattern explanation** - Learn the algorithmic approach
-2. **Step-by-step walkthrough** - Understand the solution process  
+2. **Step-by-step walkthrough** - Understand the solution process
 3. **Complete solution** - See the full implementation
 
 ### 🤖 AI Assistance
+
 Get contextual AI hints based on your current code (requires AI setup).
 
-### 📊 Progress Tracking  
+### 📊 Progress Tracking
+
 Sessions are tracked and integrated with AlgoScales statistics.
 
 ## Configuration
@@ -142,7 +157,7 @@ To enable AI hints, configure AlgoScales AI:
 # Set up Claude AI (recommended)
 algo-scales ai config --provider claude
 
-# Or use Ollama (local)  
+# Or use Ollama (local)
 algo-scales ai config --provider ollama --model llama3.2
 ```
 
@@ -190,3 +205,4 @@ This plugin works seamlessly with both Vim 8+ and Neovim. No special configurati
 - **Progress tracking** - Build consistent practice habits
 
 Perfect for developers who want to improve their algorithm skills without leaving their favorite editor! 🎵
+
