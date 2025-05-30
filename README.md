@@ -2,11 +2,13 @@
 
 🎵 **Algorithm practice designed for vim users** - A complete algorithm learning workflow in your favorite editor.
 
+> **Note**: This is a vim plugin for [AlgoScales](https://github.com/lancekrogers/algo-scales). You must install the AlgoScales binary first.
+
 ## 🚧 Status: MVP
 
 The plugin is functional but the UX needs refinement. Current workflow works but could be more polished.
 
-![AlgoScales Vim Plugin Demo](../algo-scales-vim-demo.gif)
+![AlgoScales Vim Plugin Demo](../algo-scales-vim-demo-faster.gif)
 
 ## Installation
 
