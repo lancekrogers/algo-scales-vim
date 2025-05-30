@@ -8,7 +8,7 @@
 
 The plugin is functional but the UX needs refinement. Current workflow works but could be more polished.
 
-![AlgoScales Vim Plugin Demo](../algo-scales-vim-demo-faster.gif)
+![AlgoScales Vim Plugin Demo](algo-scales-vim-demo-faster.gif)
 
 ## Installation
 
