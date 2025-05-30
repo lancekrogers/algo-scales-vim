@@ -64,25 +64,35 @@ function! algo_scales#StartSession(problem_id)
   " Open workspace
   execute 'cd ' . workspace
   
-  " Create layout: split screen with problem description and solution
+  " Create layout: left side for problem/solution, right side for hints/chat
+  " Start with full window
+  only
+  
+  " Create vertical split - left for problem/solution, right for hints/chat
   vsplit
   
-  " Left side: problem description
+  " Right side: hints/chat window (full height)
+  wincmd l
+  enew
+  setlocal buftype=nofile bufhidden=wipe
+  file AlgoScales:\ Chat/Hints
+  call setline(1, ['Welcome to AlgoScales!', '', 'Commands:', '  :AlgoScalesHint - Get progressive hints', '  :AlgoScalesAIHint - Get AI-powered hints', '  :AlgoScalesAIChat - Start AI chat', '  :AlgoScalesTest - Run tests'])
+  
+  " Go back to left side
+  wincmd h
+  
+  " Split horizontally - top for problem, bottom for solution
+  split
+  
+  " Top left: problem description
   enew
   call setline(1, split(algo_scales#FormatProblem(response), "\n"))
   setlocal buftype=nofile bufhidden=wipe nomodifiable
   file AlgoScales:\ Problem
   
-  " Right side: solution file
-  wincmd l
+  " Bottom left: solution file
+  wincmd j
   execute 'edit ' . solution_file
-  
-  " Create bottom terminal for test output
-  split
-  enew
-  setlocal buftype=nofile bufhidden=wipe
-  file AlgoScales:\ Tests
-  wincmd k
   
   echo "Started session: " . response.title . " (" . response.difficulty . ")"
 endfunction
@@ -102,6 +112,8 @@ function! algo_scales#TestSolution()
     return
   endif
   
+  echo "Running tests..."
+  
   " Save current file
   write
   
@@ -118,37 +130,25 @@ function! algo_scales#TestSolution()
   " Execute command
   let output = system(join(cmd, ' '))
   
-  " Display results in test buffer
-  let test_bufnr = bufnr('AlgoScales: Tests')
-  if test_bufnr != -1
-    let current_win = winnr()
-    
-    " Find the test window
-    for i in range(1, winnr('$'))
-      if winbufnr(i) == test_bufnr
-        execute i . 'wincmd w'
-        setlocal modifiable
-        silent! %delete _
-        call setline(1, split(output, "\n"))
-        setlocal nomodifiable
-        execute current_win . 'wincmd w'
-        break
-      endif
-    endfor
-  endif
+  " Open test results in a new tab
+  tabnew
+  enew
+  call setline(1, ['# Test Results', ''] + split(output, "\n"))
+  setlocal buftype=nofile bufhidden=wipe nomodifiable
+  file AlgoScales:\ Test\ Results
   
   " Parse results for user feedback
   try
     let response = json_decode(output)
     if has_key(response, 'passed') && response.passed
-      echo "✓ All tests passed!"
+      echo "✓ All tests passed! Close tab with :tabclose or :q"
       " Mark session as completed
       call algo_scales#CompleteSession()
     else
-      echo "✗ Some tests failed. Check test output below."
+      echo "✗ Some tests failed. Check test tab. Close with :tabclose or :q"
     endif
   catch
-    echo "Tests executed. Check output below."
+    echo "Tests executed. Check test tab. Close with :tabclose or :q"
   endtry
 endfunction
 
@@ -182,7 +182,6 @@ function! algo_scales#ShowHint()
   let cmd = [g:algo_scales_path, 'hint',
         \ '--problem-id', session.id,
         \ '--language', session.language,
-        \ '--level', string(hint_level),
         \ '--vim-mode']
   
   let output = system(join(cmd, ' '))
@@ -244,12 +243,38 @@ function! algo_scales#ShowHint()
     endfor
   endif
   
-  " Create new hint window
-  split
-  enew
-  call setline(1, display_content)
-  setlocal buftype=nofile bufhidden=wipe nomodifiable
-  file AlgoScales:\ Hint
+  " Use the Chat/Hints window on the right
+  let chat_bufnr = bufnr('AlgoScales:\ Chat/Hints')
+  if chat_bufnr != -1
+    let current_win = winnr()
+    
+    " Find the chat/hints window
+    for i in range(1, winnr('$'))
+      if winbufnr(i) == chat_bufnr
+        execute i . 'wincmd w'
+        setlocal modifiable
+        silent! %delete _
+        call setline(1, display_content)
+        setlocal nomodifiable
+        execute current_win . 'wincmd w'
+        break
+      endif
+    endfor
+  else
+    " If no chat window exists, create it on the right
+    let current_win = winnr()
+    wincmd l  " Try to go right
+    if winnr() == current_win
+      " No right window, create one
+      vsplit
+      wincmd l
+    endif
+    enew
+    call setline(1, display_content)
+    setlocal buftype=nofile bufhidden=wipe nomodifiable
+    file AlgoScales:\ Chat/Hints
+    execute current_win . 'wincmd w'
+  endif
 endfunction
 
 function! algo_scales#ListProblems()
@@ -279,6 +304,11 @@ function! algo_scales#StartDaily()
 endfunction
 
 function! algo_scales#AutoTestOnSave()
+  " Check if auto-test is enabled
+  if !g:algo_scales_auto_test
+    return
+  endif
+  
   " Only run if we're in a solution file
   if empty(g:algo_scales_current_session)
     return
@@ -336,14 +366,18 @@ function! algo_scales#ShowAIHint()
     return
   endif
   
-  let lines = getline(1, '$')
-  let user_code = join(lines, "\n")
+  " Temporarily disable auto-test and save the current file
+  let old_auto_test = g:algo_scales_auto_test
+  let g:algo_scales_auto_test = 0
+  write
+  let g:algo_scales_auto_test = old_auto_test
   
   let session = g:algo_scales_current_session
-  let cmd = [g:algo_scales_path, 'ai', 'hint',
+  let cmd = [g:algo_scales_path, 'ai-hint',
         \ '--problem-id', session.id,
         \ '--language', session.language,
-        \ '--user-code', user_code,
+        \ '--file', current_file,
+        \ '--provider', 'ollama',
         \ '--vim-mode']
   
   let output = system(join(cmd, ' '))
@@ -362,6 +396,19 @@ function! algo_scales#ShowAIHint()
   " Parse and display AI response
   try
     let response = json_decode(output)
+    
+    if has_key(response, 'mode') && response.mode == 'chat'
+      " Launch chat mode in terminal
+      if has_key(response, 'command')
+        split
+        execute 'terminal ' . response.command
+        startinsert
+        echo "AI chat launched!"
+        return
+      endif
+    endif
+    
+    " Regular hint mode
     let display_content = ['# AI Hint 🤖', '']
     
     if has_key(response, 'hint')
@@ -376,14 +423,119 @@ function! algo_scales#ShowAIHint()
     let display_content = ['# AI Hint 🤖', '', 'AI response received but could not parse JSON:', ''] + split(output, "\n")
   endtry
   
-  " Create or update AI hint window
-  split
-  enew
-  call setline(1, display_content)
-  setlocal buftype=nofile bufhidden=wipe nomodifiable
-  file AlgoScales:\ AI\ Hint
+  " Use the Chat/Hints window on the right
+  let chat_bufnr = bufnr('AlgoScales:\ Chat/Hints')
+  if chat_bufnr != -1
+    let current_win = winnr()
+    
+    " Find the chat/hints window
+    for i in range(1, winnr('$'))
+      if winbufnr(i) == chat_bufnr
+        execute i . 'wincmd w'
+        setlocal modifiable
+        silent! %delete _
+        call setline(1, display_content)
+        setlocal nomodifiable
+        execute current_win . 'wincmd w'
+        break
+      endif
+    endfor
+  else
+    " If no chat window exists, create it on the right
+    let current_win = winnr()
+    wincmd l  " Try to go right
+    if winnr() == current_win
+      " No right window, create one
+      vsplit
+      wincmd l
+    endif
+    enew
+    call setline(1, display_content)
+    setlocal buftype=nofile bufhidden=wipe nomodifiable
+    file AlgoScales:\ Chat/Hints
+    execute current_win . 'wincmd w'
+  endif
   
   echo "AI hint generated!"
+endfunction
+
+function! algo_scales#ShowAIChat()
+  if empty(g:algo_scales_current_session)
+    echo "No active session"
+    return
+  endif
+  
+  " Get current solution code
+  let current_file = expand('%:p')
+  if current_file !~ 'solution\.'
+    echo "Please navigate to your solution file first"
+    return
+  endif
+  
+  " Temporarily disable auto-test and save the current file
+  let old_auto_test = g:algo_scales_auto_test
+  let g:algo_scales_auto_test = 0
+  write
+  let g:algo_scales_auto_test = old_auto_test
+  
+  let session = g:algo_scales_current_session
+  let cmd = [g:algo_scales_path, 'ai-hint',
+        \ '--problem-id', session.id,
+        \ '--language', session.language,
+        \ '--file', current_file,
+        \ '--provider', 'ollama',
+        \ '--chat',
+        \ '--vim-mode']
+  
+  let output = system(join(cmd, ' '))
+  
+  " Parse response and launch chat
+  try
+    let response = json_decode(output)
+    if has_key(response, 'command')
+      if g:algo_scales_ai_chat_location == 'tab'
+        tabnew
+        execute 'terminal ' . response.command
+        startinsert
+        echo "AI chat launched in new tab! Use gt/gT to switch tabs"
+      else
+        " Use the Chat/Hints window on the right
+        let chat_bufnr = bufnr('AlgoScales:\ Chat/Hints')
+        if chat_bufnr != -1
+          let current_win = winnr()
+          
+          " Find the chat/hints window
+          for i in range(1, winnr('$'))
+            if winbufnr(i) == chat_bufnr
+              execute i . 'wincmd w'
+              enew  " Create new buffer for terminal
+              execute 'terminal ' . response.command
+              startinsert
+              echo "AI chat launched! Use Ctrl-W to switch windows"
+              break
+            endif
+          endfor
+        else
+          " Create right window if it doesn't exist
+          let current_win = winnr()
+          wincmd l  " Try to go right
+          if winnr() == current_win
+            " No right window, create one
+            vsplit
+            wincmd l
+          endif
+          enew
+          execute 'terminal ' . response.command
+          startinsert
+          echo "AI chat launched! Use Ctrl-W to switch windows"
+        endif
+      endif
+    else
+      echo "Failed to launch AI chat"
+    endif
+  catch
+    echo "Failed to parse AI chat response: " . output
+  endtry
 endfunction
 
 function! algo_scales#FormatProblem(response)
@@ -403,9 +555,16 @@ function! algo_scales#FormatProblem(response)
   call extend(lines, split(a:response.description, "\n"))
   call add(lines, "")
   call add(lines, "## Key Commands")
-  call add(lines, "- :AlgoScalesTest - Run tests")
-  call add(lines, "- :AlgoScalesHint - Get progressive hints")
+  call add(lines, "- :AlgoScalesTest - Run tests (results appear on right)")
+  call add(lines, "- :AlgoScalesHint - Get progressive hints (1, 2, 3)")
   call add(lines, "- :AlgoScalesAIHint - Get AI-powered hints")
+  call add(lines, "- :AlgoScalesAIChat - Start AI chat session")
+  call add(lines, "- :AlgoScalesComplete - Mark problem as complete")
+  call add(lines, "")
+  call add(lines, "## Window Navigation")
+  call add(lines, "- Ctrl-W h/j/k/l - Move between windows")
+  call add(lines, "- Ctrl-W w - Cycle through windows")
+  call add(lines, "- Ctrl-W = - Equalize window sizes")
   call add(lines, "- Auto-test on save: " . (g:algo_scales_auto_test ? "enabled" : "disabled"))
   call add(lines, "")
   call add(lines, "Happy coding! 🎵")

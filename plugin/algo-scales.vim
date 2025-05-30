@@ -32,6 +32,11 @@ if !exists('g:algo_scales_auto_test')
   let g:algo_scales_auto_test = 1
 endif
 
+" AI chat location: 'tab' for new tab, 'split' for split window
+if !exists('g:algo_scales_ai_chat_location')
+  let g:algo_scales_ai_chat_location = 'split'
+endif
+
 " Global state
 let g:algo_scales_current_session = {}
 
@@ -46,6 +51,7 @@ command! -nargs=0 AlgoScalesSubmit call algo_scales#SubmitSolution()
 command! -nargs=0 AlgoScalesTest call algo_scales#TestSolution()
 command! -nargs=0 AlgoScalesHint call algo_scales#ShowHint()
 command! -nargs=0 AlgoScalesAIHint call algo_scales#ShowAIHint()
+command! -nargs=0 AlgoScalesAIChat call algo_scales#ShowAIChat()
 command! -nargs=0 AlgoScalesList call algo_scales#ListProblems()
 command! -nargs=0 AlgoScalesDaily call algo_scales#StartDaily()
 command! -nargs=0 AlgoScalesComplete call algo_scales#CompleteSession()
@@ -56,15 +62,14 @@ if !exists('g:algo_scales_no_mappings')
   nnoremap <leader>at :AlgoScalesTest<CR>
   nnoremap <leader>ah :AlgoScalesHint<CR>
   nnoremap <leader>aH :AlgoScalesAIHint<CR>
+  nnoremap <leader>aC :AlgoScalesAIChat<CR>
   nnoremap <leader>al :AlgoScalesList<CR>
   nnoremap <leader>ad :AlgoScalesDaily<CR>
   nnoremap <leader>ac :AlgoScalesComplete<CR>
 endif
 
-" Auto-test on save (if enabled)
-if g:algo_scales_auto_test
-  augroup AlgoScalesAutoTest
-    autocmd!
-    autocmd BufWritePost *.go,*.py,*.js call algo_scales#AutoTestOnSave()
-  augroup END
-endif
+" Auto-test on save (always set up, but function checks if enabled)
+augroup AlgoScalesAutoTest
+  autocmd!
+  autocmd BufWritePost *.go,*.py,*.js call algo_scales#AutoTestOnSave()
+augroup END

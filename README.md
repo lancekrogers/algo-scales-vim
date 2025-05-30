@@ -2,11 +2,51 @@
 
 🎵 **Algorithm practice designed for vim users** - A complete algorithm learning workflow in your favorite editor.
 
+## 🚧 Status: MVP
+
+The plugin is functional but the UX needs refinement. Current workflow works but could be more polished.
+
+![AlgoScales Vim Plugin Demo](../algo-scales-vim-demo.gif)
+
 ## Installation
 
 ### Plugin Managers
 
-**[vim-plug](https://github.com/junegunn/vim-plug)** (Recommended):
+**[lazy.nvim](https://github.com/folke/lazy.nvim)** (Neovim):
+
+```lua
+{
+  'lancekrogers/algo-scales-vim',
+  config = function()
+    -- Configure AlgoScales
+    vim.g.algo_scales_path = 'algo-scales'  -- or full path if not in PATH
+    vim.g.algo_scales_language = 'go'       -- 'go', 'python', or 'javascript'
+    vim.g.algo_scales_auto_test = 1         -- Auto-test on save
+  end,
+  cmd = {
+    'AlgoScalesStart',
+    'AlgoScalesList',
+    'AlgoScalesDaily',
+    'AlgoScalesTest',
+    'AlgoScalesHint',
+    'AlgoScalesAIHint',
+    'AlgoScalesAIChat',
+    'AlgoScalesComplete',
+  },
+  keys = {
+    { '<leader>as', '<cmd>AlgoScalesStart<cr>', desc = 'Start AlgoScales session' },
+    { '<leader>at', '<cmd>AlgoScalesTest<cr>', desc = 'Run tests' },
+    { '<leader>ah', '<cmd>AlgoScalesHint<cr>', desc = 'Show hint' },
+    { '<leader>aH', '<cmd>AlgoScalesAIHint<cr>', desc = 'AI hint' },
+    { '<leader>aC', '<cmd>AlgoScalesAIChat<cr>', desc = 'AI chat' },
+    { '<leader>al', '<cmd>AlgoScalesList<cr>', desc = 'List problems' },
+    { '<leader>ad', '<cmd>AlgoScalesDaily<cr>', desc = 'Daily practice' },
+    { '<leader>ac', '<cmd>AlgoScalesComplete<cr>', desc = 'Complete session' },
+  },
+}
+```
+
+**[vim-plug](https://github.com/junegunn/vim-plug)**:
 
 ```vim
 Plug 'lancekrogers/algo-scales-vim'
@@ -76,13 +116,13 @@ let g:algo_scales_auto_test = 1         " Auto-test on save
 
 This creates a **three-pane layout**:
 
-- **Left**: Problem description with examples
-- **Right**: Your solution file (editable)
-- **Bottom**: Test output and results
+- **Upper Left**: Problem description with examples
+- **Bottom Left**: Your solution file (editable)
+- **Right Side**: Hints, AI chat, and interactive content
 
 ### Core Workflow
 
-1. **Edit** your solution in the right pane
+1. **Edit** your solution in the bottom left pane
 2. **Save** the file (auto-tests) or run `:AlgoScalesTest`
 3. **Get hints** with `:AlgoScalesHint` (progressive: pattern → walkthrough → solution)
 4. **AI assistance** with `:AlgoScalesAIHint` (requires setup)
@@ -90,15 +130,16 @@ This creates a **three-pane layout**:
 
 ### Commands
 
-| Command                      | Keymap       | Description            |
-| ---------------------------- | ------------ | ---------------------- |
-| `:AlgoScalesStart [problem]` | `<leader>as` | Start practice session |
-| `:AlgoScalesTest`            | `<leader>at` | Run tests              |
-| `:AlgoScalesHint`            | `<leader>ah` | Progressive hints      |
-| `:AlgoScalesAIHint`          | `<leader>aH` | AI-powered hints       |
-| `:AlgoScalesList`            | `<leader>al` | Browse problems        |
-| `:AlgoScalesDaily`           | `<leader>ad` | Daily practice         |
-| `:AlgoScalesComplete`        | `<leader>ac` | Mark session complete  |
+| Command                      | Keymap       | Description               |
+| ---------------------------- | ------------ | ------------------------- |
+| `:AlgoScalesStart [problem]` | `<leader>as` | Start practice session    |
+| `:AlgoScalesTest`            | `<leader>at` | Run tests                 |
+| `:AlgoScalesHint`            | `<leader>ah` | Progressive hints         |
+| `:AlgoScalesAIHint`          | `<leader>aH` | AI-powered hints          |
+| `:AlgoScalesAIChat`          | `<leader>aC` | Interactive AI chat       |
+| `:AlgoScalesList`            | `<leader>al` | Browse problems           |
+| `:AlgoScalesDaily`           | `<leader>ad` | Daily practice            |
+| `:AlgoScalesComplete`        | `<leader>ac` | Mark session complete     |
 
 ## Features
 
