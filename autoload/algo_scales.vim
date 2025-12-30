@@ -64,35 +64,8 @@ function! algo_scales#StartSession(problem_id)
   " Open workspace
   execute 'cd ' . workspace
   
-  " Create layout: left side for problem/solution, right side for hints/chat
-  " Start with full window
-  only
-  
-  " Create vertical split - left for problem/solution, right for hints/chat
-  vsplit
-  
-  " Right side: hints/chat window (full height)
-  wincmd l
-  enew
-  setlocal buftype=nofile bufhidden=wipe
-  file AlgoScales:\ Chat/Hints
-  call setline(1, ['Welcome to AlgoScales!', '', 'Commands:', '  :AlgoScalesHint - Get progressive hints', '  :AlgoScalesAIHint - Get AI-powered hints', '  :AlgoScalesAIChat - Start AI chat', '  :AlgoScalesTest - Run tests'])
-  
-  " Go back to left side
-  wincmd h
-  
-  " Split horizontally - top for problem, bottom for solution
-  split
-  
-  " Top left: problem description
-  enew
-  call setline(1, split(algo_scales#FormatProblem(response), "\n"))
-  setlocal buftype=nofile bufhidden=wipe nomodifiable
-  file AlgoScales:\ Problem
-  
-  " Bottom left: solution file
-  wincmd j
-  execute 'edit ' . solution_file
+  " Create optimized layout with full right-side utilization
+  call algo_scales#CreateOptimizedLayout(response, solution_file)
   
   echo "Started session: " . response.title . " (" . response.difficulty . ")"
 endfunction
@@ -130,25 +103,22 @@ function! algo_scales#TestSolution()
   " Execute command
   let output = system(join(cmd, ' '))
   
-  " Open test results in a new tab
-  tabnew
-  enew
-  call setline(1, ['# Test Results', ''] + split(output, "\n"))
-  setlocal buftype=nofile bufhidden=wipe nomodifiable
-  file AlgoScales:\ Test\ Results
+  " Update test results in the right-side layout
+  let test_content = ['# Test Results', ''] + split(output, "\n")
+  call algo_scales#UpdateTestResults(test_content)
   
   " Parse results for user feedback
   try
     let response = json_decode(output)
     if has_key(response, 'passed') && response.passed
-      echo "✓ All tests passed! Close tab with :tabclose or :q"
+      echo "✓ All tests passed! Check test results on the right"
       " Mark session as completed
       call algo_scales#CompleteSession()
     else
-      echo "✗ Some tests failed. Check test tab. Close with :tabclose or :q"
+      echo "✗ Some tests failed. Check test results on the right"
     endif
   catch
-    echo "Tests executed. Check test tab. Close with :tabclose or :q"
+    echo "Tests executed. Check test results on the right"
   endtry
 endfunction
 
@@ -225,56 +195,16 @@ function! algo_scales#ShowHint()
     let display_content = split(output, "\n")
   endtry
   
-  " Find existing hint buffer or create new one
-  let hint_bufnr = bufnr('AlgoScales: Hint')
-  if hint_bufnr != -1
-    " Update existing buffer
-    let current_win = winnr()
-    for i in range(1, winnr('$'))
-      if winbufnr(i) == hint_bufnr
-        execute i . 'wincmd w'
-        setlocal modifiable
-        silent! %delete _
-        call setline(1, display_content)
-        setlocal nomodifiable
-        execute current_win . 'wincmd w'
-        return
-      endif
-    endfor
+  " Switch to hints mode if not already there
+  if get(g:, 'algo_scales_right_side_mode', '') != 'hints'
+    call algo_scales#SwitchRightSideMode('hints')
   endif
   
-  " Use the Chat/Hints window on the right
-  let chat_bufnr = bufnr('AlgoScales:\ Chat/Hints')
-  if chat_bufnr != -1
-    let current_win = winnr()
-    
-    " Find the chat/hints window
-    for i in range(1, winnr('$'))
-      if winbufnr(i) == chat_bufnr
-        execute i . 'wincmd w'
-        setlocal modifiable
-        silent! %delete _
-        call setline(1, display_content)
-        setlocal nomodifiable
-        execute current_win . 'wincmd w'
-        break
-      endif
-    endfor
-  else
-    " If no chat window exists, create it on the right
-    let current_win = winnr()
-    wincmd l  " Try to go right
-    if winnr() == current_win
-      " No right window, create one
-      vsplit
-      wincmd l
-    endif
-    enew
-    call setline(1, display_content)
-    setlocal buftype=nofile bufhidden=wipe nomodifiable
-    file AlgoScales:\ Chat/Hints
-    execute current_win . 'wincmd w'
-  endif
+  " Update the hint display
+  call algo_scales#UpdateHintDisplay(display_content)
+  
+  " Add to hint history
+  call algo_scales#AddToHintHistory(display_content)
 endfunction
 
 function! algo_scales#ListProblems()
@@ -423,38 +353,16 @@ function! algo_scales#ShowAIHint()
     let display_content = ['# AI Hint 🤖', '', 'AI response received but could not parse JSON:', ''] + split(output, "\n")
   endtry
   
-  " Use the Chat/Hints window on the right
-  let chat_bufnr = bufnr('AlgoScales:\ Chat/Hints')
-  if chat_bufnr != -1
-    let current_win = winnr()
-    
-    " Find the chat/hints window
-    for i in range(1, winnr('$'))
-      if winbufnr(i) == chat_bufnr
-        execute i . 'wincmd w'
-        setlocal modifiable
-        silent! %delete _
-        call setline(1, display_content)
-        setlocal nomodifiable
-        execute current_win . 'wincmd w'
-        break
-      endif
-    endfor
-  else
-    " If no chat window exists, create it on the right
-    let current_win = winnr()
-    wincmd l  " Try to go right
-    if winnr() == current_win
-      " No right window, create one
-      vsplit
-      wincmd l
-    endif
-    enew
-    call setline(1, display_content)
-    setlocal buftype=nofile bufhidden=wipe nomodifiable
-    file AlgoScales:\ Chat/Hints
-    execute current_win . 'wincmd w'
+  " Switch to hints mode if not already there  
+  if get(g:, 'algo_scales_right_side_mode', '') != 'hints'
+    call algo_scales#SwitchRightSideMode('hints')
   endif
+  
+  " Update the hint display
+  call algo_scales#UpdateHintDisplay(display_content)
+  
+  " Add to hint history
+  call algo_scales#AddToHintHistory(display_content)
   
   echo "AI hint generated!"
 endfunction
@@ -499,35 +407,20 @@ function! algo_scales#ShowAIChat()
         startinsert
         echo "AI chat launched in new tab! Use gt/gT to switch tabs"
       else
-        " Use the Chat/Hints window on the right
-        let chat_bufnr = bufnr('AlgoScales:\ Chat/Hints')
-        if chat_bufnr != -1
-          let current_win = winnr()
-          
-          " Find the chat/hints window
+        " Switch to chat mode and start conversation
+        call algo_scales#SwitchRightSideMode('chat')
+        echo "AI chat ready! Type in the input area and press Enter"
+        
+        " Focus on chat input area
+        let input_bufnr = bufnr('AlgoScales:\ Chat\ Input')
+        if input_bufnr != -1
           for i in range(1, winnr('$'))
-            if winbufnr(i) == chat_bufnr
+            if winbufnr(i) == input_bufnr
               execute i . 'wincmd w'
-              enew  " Create new buffer for terminal
-              execute 'terminal ' . response.command
               startinsert
-              echo "AI chat launched! Use Ctrl-W to switch windows"
               break
             endif
           endfor
-        else
-          " Create right window if it doesn't exist
-          let current_win = winnr()
-          wincmd l  " Try to go right
-          if winnr() == current_win
-            " No right window, create one
-            vsplit
-            wincmd l
-          endif
-          enew
-          execute 'terminal ' . response.command
-          startinsert
-          echo "AI chat launched! Use Ctrl-W to switch windows"
         endif
       endif
     else
@@ -569,4 +462,519 @@ function! algo_scales#FormatProblem(response)
   call add(lines, "")
   call add(lines, "Happy coding! 🎵")
   return join(lines, "\n")
+endfunction
+
+" === OPTIMIZED LAYOUT FUNCTIONS ===
+
+function! algo_scales#CreateOptimizedLayout(response, solution_file)
+  " Start fresh - close all windows
+  only
+  
+  " Create main vertical split (60/40 or configurable)
+  let left_width = float2nr(&columns * get(g:, 'algo_scales_left_width', 0.6))
+  execute 'vertical resize ' . left_width
+  vsplit
+  
+  " === LEFT SIDE SETUP ===
+  wincmd h  " Go to left side
+  
+  " Problem description (fixed height, top-left)
+  let problem_height = get(g:, 'algo_scales_problem_height', 12)
+  execute 'resize ' . problem_height
+  enew
+  call setline(1, split(algo_scales#FormatProblem(a:response), "\n"))
+  setlocal buftype=nofile bufhidden=wipe nomodifiable
+  file AlgoScales:\ Problem
+  
+  " Solution editor (remaining left space)
+  split
+  wincmd j  " Go to bottom-left
+  execute 'edit ' . a:solution_file
+  
+  " === RIGHT SIDE SETUP ===
+  wincmd l  " Go to right side
+  call algo_scales#SetupRightSideManager()
+  
+  " Start in default mode
+  let default_mode = get(g:, 'algo_scales_default_right_mode', 'hints')
+  call algo_scales#SwitchRightSideMode(default_mode)
+  
+  " Focus on solution editor by default
+  wincmd h
+  wincmd j
+endfunction
+
+function! algo_scales#SetupRightSideManager()
+  " Initialize global state for right-side management
+  let g:algo_scales_right_side_mode = 'hints'
+  let g:algo_scales_right_side_windows = {}
+  
+  " Set up mode switching mappings (global)
+  nnoremap <leader>rm :call algo_scales#ShowRightSideModeMenu()<CR>
+  nnoremap <leader>rc :call algo_scales#SwitchRightSideMode('chat')<CR>
+  nnoremap <leader>rh :call algo_scales#SwitchRightSideMode('hints')<CR>
+  nnoremap <leader>rt :call algo_scales#SwitchRightSideMode('tests')<CR>
+endfunction
+
+function! algo_scales#SwitchRightSideMode(mode)
+  " Save current window
+  let current_win = winnr()
+  
+  " Find the rightmost window
+  let max_width = 0
+  let right_win = 1
+  for i in range(1, winnr('$'))
+    if winwidth(i) > max_width
+      let max_width = winwidth(i)
+      let right_win = i
+    endif
+  endfor
+  
+  " Go to right-side area
+  wincmd l
+  
+  " Clear any existing right-side sub-windows
+  let right_buffers = []
+  for i in range(1, winnr('$'))
+    let buf_name = bufname(winbufnr(i))
+    if buf_name =~ 'AlgoScales:.*\(Chat\|Hint\|Test\|Quick\)'
+      call add(right_buffers, i)
+    endif
+  endfor
+  
+  " Close right-side windows from bottom to top
+  for i in reverse(sort(right_buffers, 'n'))
+    if i != winnr()  " Don't close current window
+      execute i . 'wincmd w'
+      if winnr() > 1  " Safety check
+        close
+      endif
+    endif
+  endfor
+  
+  " Ensure we're in the right area
+  wincmd l
+  
+  " Create new layout based on mode
+  if a:mode == 'chat'
+    call algo_scales#CreateChatLayout()
+  elseif a:mode == 'hints'
+    call algo_scales#CreateHintsLayout()
+  elseif a:mode == 'tests'
+    call algo_scales#CreateTestLayout()
+  endif
+  
+  let g:algo_scales_right_side_mode = a:mode
+  echo "Switched to " . a:mode . " mode"
+  
+  " Return to original window if it still exists
+  if current_win <= winnr('$')
+    execute current_win . 'wincmd w'
+  endif
+endfunction
+
+function! algo_scales#CreateChatLayout()
+  " Clear current content
+  enew
+  
+  " Chat Display (70% of right side)
+  file AlgoScales:\ Chat\ Display
+  setlocal buftype=nofile bufhidden=wipe nomodifiable wrap linebreak
+  call setline(1, ['🤖 AI Assistant Chat', '', 'Type your questions in the input area below...', '', 'Use :AlgoScalesAIChat to start a conversation'])
+  
+  " Chat Input (15% of right side)
+  let total_height = winheight(0)
+  let input_height = max([3, float2nr(total_height * 0.15)])
+  let actions_height = max([2, float2nr(total_height * 0.15)])
+  
+  " Resize display window
+  execute 'resize ' . (total_height - input_height - actions_height)
+  
+  " Create input window
+  split
+  wincmd j
+  execute 'resize ' . input_height
+  enew
+  file AlgoScales:\ Chat\ Input
+  setlocal buftype=nofile
+  call setline(1, 'Type your message here and press Enter...')
+  
+  " Create actions window
+  split
+  wincmd j  
+  execute 'resize ' . actions_height
+  enew
+  file AlgoScales:\ Quick\ Actions
+  setlocal buftype=nofile bufhidden=wipe nomodifiable
+  call setline(1, ['[H]int [T]est [S]ave Chat [C]lear [?]Help'])
+  
+  " Set up input handling for chat input window
+  wincmd k  " Go back to input window
+  call algo_scales#SetupChatInputBindings()
+  
+  " Store window references
+  let g:algo_scales_right_side_windows = {
+    \ 'display': bufnr('AlgoScales:\ Chat\ Display'),
+    \ 'input': bufnr('AlgoScales:\ Chat\ Input'),
+    \ 'actions': bufnr('AlgoScales:\ Quick\ Actions')
+    \ }
+endfunction
+
+function! algo_scales#CreateHintsLayout()
+  " Clear current content
+  enew
+  
+  " Current Hint Display (60%)
+  file AlgoScales:\ Hint\ Display
+  setlocal buftype=nofile bufhidden=wipe nomodifiable wrap linebreak
+  call setline(1, ['💡 Hints & Pattern Help', '', 'Use :AlgoScalesHint to get progressive hints', 'Use :AlgoScalesAIHint for AI-powered hints'])
+  
+  let total_height = winheight(0)
+  let history_height = max([4, float2nr(total_height * 0.25)])
+  let actions_height = max([2, float2nr(total_height * 0.15)])
+  
+  " Resize hint display
+  execute 'resize ' . (total_height - history_height - actions_height)
+  
+  " Hint History (25%)
+  split
+  wincmd j
+  execute 'resize ' . history_height
+  enew
+  file AlgoScales:\ Hint\ History
+  setlocal buftype=nofile bufhidden=wipe nomodifiable
+  call setline(1, ['📚 Hint History', '(Previous hints will appear here)'])
+  
+  " Actions (15%)
+  split
+  wincmd j
+  execute 'resize ' . actions_height
+  enew
+  file AlgoScales:\ Hint\ Actions
+  setlocal buftype=nofile bufhidden=wipe nomodifiable
+  call setline(1, ['[N]ext Hint [A]I Help [C]hat Mode [T]est'])
+  
+  let g:algo_scales_right_side_windows = {
+    \ 'display': bufnr('AlgoScales:\ Hint\ Display'),
+    \ 'history': bufnr('AlgoScales:\ Hint\ History'),
+    \ 'actions': bufnr('AlgoScales:\ Hint\ Actions')
+    \ }
+endfunction
+
+function! algo_scales#CreateTestLayout()
+  " Clear current content
+  enew
+  
+  " Test Results (70%)
+  file AlgoScales:\ Test\ Results
+  setlocal buftype=nofile bufhidden=wipe nomodifiable
+  call setline(1, ['🧪 Test Results', '', 'Run :AlgoScalesTest to see results here...'])
+  
+  let total_height = winheight(0)
+  let actions_height = max([6, float2nr(total_height * 0.3)])
+  
+  " Resize results window
+  execute 'resize ' . (total_height - actions_height)
+  
+  " Quick Fix Actions (30%)
+  split
+  wincmd j  
+  execute 'resize ' . actions_height
+  enew
+  file AlgoScales:\ Test\ Actions
+  setlocal buftype=nofile bufhidden=wipe nomodifiable
+  call setline(1, ['🔧 Quick Actions:', '', '[R]un Tests [D]ebug [A]I Help', '[H]int Mode [C]hat Mode [S]ave'])
+  
+  let g:algo_scales_right_side_windows = {
+    \ 'results': bufnr('AlgoScales:\ Test\ Results'),
+    \ 'actions': bufnr('AlgoScales:\ Test\ Actions')
+    \ }
+endfunction
+
+function! algo_scales#SetupChatInputBindings()
+  " Set up input handling for chat input window
+  inoremap <buffer> <CR> <Esc>:call algo_scales#SendChatMessage()<CR>
+  nnoremap <buffer> <CR> :call algo_scales#SendChatMessage()<CR>
+  nnoremap <buffer> i :startinsert<CR>
+  nnoremap <buffer> a :startinsert<CR>A
+  nnoremap <buffer> o :startinsert<CR>A
+  
+  " Clear placeholder text on first edit
+  autocmd InsertEnter <buffer> call algo_scales#ClearChatInputPlaceholder()
+endfunction
+
+function! algo_scales#SendChatMessage()
+  " Get message from input buffer
+  let message = trim(join(getline(1, '$'), ' '))
+  if empty(message) || message == 'Type your message here and press Enter...'
+    echo "Please type a message first"
+    return
+  endif
+  
+  " Clear input buffer
+  silent! %delete _
+  call setline(1, 'Type your message here and press Enter...')
+  
+  " Add message to chat display
+  call algo_scales#AddChatMessage('You', message)
+  
+  " Send to AI (reuse existing AI infrastructure)
+  call algo_scales#SendMessageToAI(message)
+  
+  " Return focus to input
+  startinsert
+endfunction
+
+function! algo_scales#AddChatMessage(sender, message)
+  " Find chat display buffer
+  let display_bufnr = bufnr('AlgoScales:\ Chat\ Display')
+  if display_bufnr == -1
+    return
+  endif
+  
+  " Find the window containing the chat display buffer
+  let current_win = winnr()
+  let display_win = -1
+  for i in range(1, winnr('$'))
+    if winbufnr(i) == display_bufnr
+      let display_win = i
+      break
+    endif
+  endfor
+  
+  if display_win == -1
+    return
+  endif
+  
+  " Switch to display buffer temporarily
+  execute display_win . 'wincmd w'
+  setlocal modifiable
+  
+  " Add formatted message
+  let timestamp = strftime('%H:%M')
+  call append(line('$'), '')
+  call append(line('$'), '[' . timestamp . '] ' . a:sender . ':')
+  
+  " Handle multi-line messages
+  for line in split(a:message, "\n")
+    call append(line('$'), '  ' . line)
+  endfor
+  
+  " Auto-scroll to bottom
+  normal! G
+  setlocal nomodifiable
+  
+  " Return to original window
+  execute current_win . 'wincmd w'
+endfunction
+
+function! algo_scales#SendMessageToAI(message)
+  " Integration with existing AI system
+  if empty(g:algo_scales_current_session)
+    call algo_scales#AddChatMessage('System', 'No active session')
+    return
+  endif
+  
+  " Show "AI is thinking..." indicator
+  call algo_scales#AddChatMessage('AI', 'Thinking...')
+  
+  " Use existing AI infrastructure but format for chat
+  let session = g:algo_scales_current_session
+  let current_file = expand('%:p')
+  
+  " Create temp file with message
+  let temp_file = tempname()
+  call writefile([a:message], temp_file)
+  
+  let cmd = [g:algo_scales_path, 'ai-hint',
+        \ '--problem-id', session.id,
+        \ '--language', session.language,
+        \ '--file', current_file,
+        \ '--provider', 'ollama',
+        \ '--chat',
+        \ '--vim-mode']
+  
+  " Execute and parse response
+  let output = system(join(cmd, ' '))
+  call delete(temp_file)
+  
+  " Remove "Thinking..." message
+  call algo_scales#RemoveLastChatMessage()
+  
+  try
+    let response = json_decode(output)
+    if has_key(response, 'response')
+      call algo_scales#AddChatMessage('AI', response.response)
+    elseif has_key(response, 'hint')
+      call algo_scales#AddChatMessage('AI', response.hint)
+    else
+      call algo_scales#AddChatMessage('AI', 'Response received but could not parse content')
+    endif
+  catch
+    " If we can't parse JSON, just show the raw output
+    call algo_scales#AddChatMessage('AI', output)
+  endtry
+endfunction
+
+function! algo_scales#RemoveLastChatMessage()
+  " Remove the last message (used to remove "Thinking..." indicator)
+  let display_bufnr = bufnr('AlgoScales:\ Chat\ Display')
+  if display_bufnr == -1
+    return
+  endif
+  
+  let current_win = winnr()
+  let display_win = -1
+  for i in range(1, winnr('$'))
+    if winbufnr(i) == display_bufnr
+      let display_win = i
+      break
+    endif
+  endfor
+  
+  if display_win == -1
+    return
+  endif
+  
+  execute display_win . 'wincmd w'
+  setlocal modifiable
+  
+  " Remove last few lines (timestamp + message)
+  if line('$') > 5  " Keep some content
+    silent! $-2,$delete _
+  endif
+  
+  setlocal nomodifiable
+  execute current_win . 'wincmd w'
+endfunction
+
+function! algo_scales#ClearChatInputPlaceholder()
+  if getline(1) == 'Type your message here and press Enter...'
+    silent! %delete _
+  endif
+endfunction
+
+function! algo_scales#ShowRightSideModeMenu()
+  echo "Right-side modes: [c]hat, [h]ints, [t]ests, [q]uit"
+  let choice = getchar()
+  if choice == char2nr('c')
+    call algo_scales#SwitchRightSideMode('chat')
+  elseif choice == char2nr('h')
+    call algo_scales#SwitchRightSideMode('hints')
+  elseif choice == char2nr('t')
+    call algo_scales#SwitchRightSideMode('tests')
+  elseif choice == char2nr('q')
+    echo "Cancelled"
+  else
+    echo "Invalid choice"
+  endif
+endfunction
+
+" === HELPER FUNCTIONS FOR LAYOUT MANAGEMENT ===
+
+function! algo_scales#UpdateHintDisplay(content)
+  " Find hint display buffer and update it
+  let display_bufnr = bufnr('AlgoScales:\ Hint\ Display')
+  if display_bufnr == -1
+    return
+  endif
+  
+  let current_win = winnr()
+  let display_win = -1
+  for i in range(1, winnr('$'))
+    if winbufnr(i) == display_bufnr
+      let display_win = i
+      break
+    endif
+  endfor
+  
+  if display_win == -1
+    return
+  endif
+  
+  execute display_win . 'wincmd w'
+  setlocal modifiable
+  silent! %delete _
+  call setline(1, a:content)
+  normal! G
+  setlocal nomodifiable
+  execute current_win . 'wincmd w'
+endfunction
+
+function! algo_scales#AddToHintHistory(content)
+  " Find hint history buffer and add content
+  let history_bufnr = bufnr('AlgoScales:\ Hint\ History')
+  if history_bufnr == -1
+    return
+  endif
+  
+  let current_win = winnr()
+  let history_win = -1
+  for i in range(1, winnr('$'))
+    if winbufnr(i) == history_bufnr
+      let history_win = i
+      break
+    endif
+  endfor
+  
+  if history_win == -1
+    return
+  endif
+  
+  execute history_win . 'wincmd w'
+  setlocal modifiable
+  
+  " Add separator and new hint
+  call append(line('$'), '')
+  call append(line('$'), '--- Hint ' . strftime('%H:%M') . ' ---')
+  
+  " Add first few lines of the hint (summary)
+  let summary_lines = 3
+  for i in range(min([summary_lines, len(a:content)]))
+    if i < len(a:content)
+      call append(line('$'), a:content[i])
+    endif
+  endfor
+  
+  if len(a:content) > summary_lines
+    call append(line('$'), '(See full hint above)')
+  endif
+  
+  normal! G
+  setlocal nomodifiable
+  execute current_win . 'wincmd w'
+endfunction
+
+function! algo_scales#UpdateTestResults(content)
+  " Switch to tests mode if not already there
+  if get(g:, 'algo_scales_right_side_mode', '') != 'tests'
+    call algo_scales#SwitchRightSideMode('tests')
+  endif
+  
+  " Find test results buffer and update it
+  let results_bufnr = bufnr('AlgoScales:\ Test\ Results')
+  if results_bufnr == -1
+    return
+  endif
+  
+  let current_win = winnr()
+  let results_win = -1
+  for i in range(1, winnr('$'))
+    if winbufnr(i) == results_bufnr
+      let results_win = i
+      break
+    endif
+  endfor
+  
+  if results_win == -1
+    return
+  endif
+  
+  execute results_win . 'wincmd w'
+  setlocal modifiable
+  silent! %delete _
+  call setline(1, a:content)
+  normal! G
+  setlocal nomodifiable
+  execute current_win . 'wincmd w'
 endfunction

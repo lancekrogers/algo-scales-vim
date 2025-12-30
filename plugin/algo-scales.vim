@@ -37,6 +37,20 @@ if !exists('g:algo_scales_ai_chat_location')
   let g:algo_scales_ai_chat_location = 'split'
 endif
 
+" Right-side layout proportions
+if !exists('g:algo_scales_left_width')
+  let g:algo_scales_left_width = 0.6  " 60% for left side (problem + solution)
+endif
+
+if !exists('g:algo_scales_problem_height')
+  let g:algo_scales_problem_height = 12  " Fixed lines for problem description
+endif
+
+" Default right-side mode on session start
+if !exists('g:algo_scales_default_right_mode')
+  let g:algo_scales_default_right_mode = 'hints'  " 'chat', 'hints', or 'tests'
+endif
+
 " Global state
 let g:algo_scales_current_session = {}
 

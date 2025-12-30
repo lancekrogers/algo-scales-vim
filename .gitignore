@@ -1,0 +1,23 @@
+# Vim swap files
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak
+
+# Editor directories
+.idea/
+.vscode/
+
+# Log files
+*.log
+
+# Test artifacts
+test-results/
+coverage/
